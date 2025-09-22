@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Multi-Workspace Encoder / Decoder</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    :root{
+      --bg:#f4f7fb;
+      --card:#ffffff;
+      --muted:#9aa3b2;
+      --accent:#4CAF50;
+      --danger:#f44336;
+      --panel-shadow: 0 6px 18px rgba(25,35,45,0.06);
+      --radius:10px;
+      --gap:12px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      background:linear-gradient(180deg,var(--bg),#eef3f8);
+      color:#222;
+      padding:22px;
+    }
+    .app{
+      max-width:1100px;
+      margin:0 auto;
+    }
+    header{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:16px;
+      margin-bottom:18px;
+    }
+    h1{font-size:20px;margin:0}
+    .subtitle{font-size:13px;color:var(--muted)}
+    /* tabs + action buttons row */
+    .tabs-row{
+      display:flex;
+      gap:8px;
+      align-items:center;
+      margin-bottom:8px;
+      flex-wrap:wrap;
+    }
+    .tabs{
+      display:flex;
+      gap:8px;
+      align-items:center;
+      flex-wrap:wrap;
+    }
+    .tab{
+      padding:8px 12px;
+      background:#e9eef6;
+      border-radius:8px;
+      cursor:pointer;
+      font-weight:600;
+      color:#254067;
+      box-shadow: none;
+      transition:all .14s ease;
+      border:1px solid rgba(37,64,103,0.06);
+    }
+    .tab:hover{transform:translateY(-2px)}
+    .tab.active{
+      background:var(--card);
+      box-shadow:var(--panel-shadow);
+      border-color: rgba(37,64,103,0.08);
+      color:#102030;
+    }
+
+    .actions {
+      margin-left:auto;
+      display:flex;
+      gap:8px;
+      align-items:center;
+    }
+    .btn{
+      border: none;
+      padding:8px 12px;
+      border-radius:8px;
+      cursor:pointer;
+      font-weight:700;
+      color: #fff;
+      box-shadow: 0 6px 14px rgba(8,20,40,0.06);
+      transition: background .12s ease, transform .08s ease;
+      user-select:none;
+    }
+    .btn:active{transform:translateY(1px)}
+    .btn-add{background:var(--accent)}
+    .btn-remove{background:var(--danger)}
+    .btn:disabled{opacity:.45; cursor:not-allowed; transform:none}
+
+    /* workspace area */
+    .workspace-card{
+      background:var(--card);
+      border-radius:var(--radius);
+      padding:18px;
+      box-shadow:var(--panel-shadow);
+      margin-top:6px;
+    }
+    .controls{
+      display:flex;
+      gap:12px;
+      align-items:center;
+      flex-wrap:wrap;
+      margin-bottom:10px;
+    }
+    select, .mode-toggle{
+      padding:8px 10px;
+      border-radius:8px;
+      border:1px solid #e1e6ee;
+      background:#fbfdff;
+      font-weight:600;
+      font-size:13px;
+    }
+    .mode-toggle input{margin-right:6px}
+    textarea{
+      width:98%;
+      min-height:110px;
+      padding:12px;
+      border-radius:10px;
+      border:1px solid #e3e9f0;
+      resize:vertical;
+      outline:none;
+      font-size:14px;
+      line-height:1.45;
+      background:linear-gradient(#fff,#fcfdff);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, "Roboto Mono", monospace;
+    }
+    .row{
+      display:flex;
+      gap:12px;
+      align-items:flex-start;
+      flex-wrap:wrap;
+      margin-top:10px;
+    }
+    .panel{
+      flex:1 1 48%;
+      min-width:260px;
+    }
+    .output{
+      background:#fbfdff;
+      border:1px solid #e5ebf3;
+      border-radius:10px;
+      padding:12px;
+      min-height:110px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, "Roboto Mono", monospace;
+      white-space:pre-wrap;
+      word-break:break-word;
+      color:#0b2540;
+      font-size:14px;
+    }
+    .panel .label{font-size:12px;color:var(--muted);margin-bottom:6px;font-weight:700}
+    .small{font-size:12px;color:var(--muted)}
+
+    .controls .select-scheme{min-width:190px}
+    .footer{
+      margin-top:12px;
+      font-size:13px;
+      color:var(--muted);
+      display:flex;
+      justify-content:space-between;
+      gap:12px;
+      align-items:center;
+    }
+    .copy-btn{
+      background:#2b6efb;
+      border:none;
+      color:#fff;
+      padding:8px 10px;
+      border-radius:8px;
+      cursor:pointer;
+      font-weight:700;
+    }
+
+    @media (max-width:700px){
+      .panel{flex-basis:100%}
+      header{flex-direction:column;align-items:flex-start;gap:6px}
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div>
+        <h1>🔐 Multi-Workspace Encoder / Decoder</h1>
+        <div class="subtitle">Live encoding/decoding — pick scheme, encode or decode, and open multiple workspaces.</div>
+      </div>
+    </header>
+
+    <div class="tabs-row">
+      <div class="tabs" id="tabsContainer"></div>
+
+      <div class="actions" style="margin-left:auto;">
+        <button id="addBtn" class="btn btn-add">＋ Add</button>
+        <button id="removeBtn" class="btn btn-remove">− Remove</button>
+      </div>
+    </div>
+
+    <div id="workspacesArea"></div>
+  </div>
+
+  <script>
+  /**********************
+   * Utilities & encoders
+   **********************/
+
+  // helpers for binary <-> base64
+  function _bytesToBinaryString(bytes){
+    // avoid apply argument limit
+    let CHUNK = 0x8000;
+    let result = "";
+    for (let i = 0; i < bytes.length; i += CHUNK) {
+      result += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
+    }
+    return result;
+  }
+  function base64EncodeUtf8(str){
+    const enc = new TextEncoder().encode(str);
+    return btoa(_bytesToBinaryString(enc));
+  }
+  function base64DecodeUtf8(b64){
+    try{
+      const bin = atob(b64);
+      const arr = new Uint8Array(bin.length);
+      for (let i=0;i<bin.length;i++) arr[i] = bin.charCodeAt(i);
+      return new TextDecoder().decode(arr);
+    }catch(e){ return b64; }
+  }
+
+  // strict URL encode: percent-encode every byte (UTF-8)
+  function strictUrlEncode(str){
+    const bytes = new TextEncoder().encode(str);
+    return Array.from(bytes).map(b => '%' + b.toString(16).toUpperCase().padStart(2,'0')).join('');
+  }
+  // normal URL encode: encodeURIComponent + force encode of [!'()*]
+  function normalUrlEncode(str){
+    return encodeURIComponent(str).replace(/[!'()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+  }
+
+  // safe decode for percent-encoded strings
+  function safePercentDecode(input){
+    if (typeof input !== 'string') return input;
+    // quick fix: replace any lone '%' not followed by two hex digits with '%25'
+    const cleaned = input.replace(/%(?![0-9A-Fa-f]{2})/g, '%25');
+
+    try {
+      // try the native decoder first (fast)
+      return decodeURIComponent(cleaned);
+    } catch (e) {
+      // fallback: build a byte array from %XX sequences and raw characters encoded as UTF-8
+      const bytes = [];
+      const encoder = new TextEncoder();
+      let i = 0;
+      while (i < cleaned.length) {
+        if (cleaned[i] === '%' && i + 2 < cleaned.length && /^[0-9A-Fa-f]{2}$/.test(cleaned.substr(i+1,2))) {
+          bytes.push(parseInt(cleaned.substr(i+1,2),16));
+          i += 3;
+        } else {
+          // encode the character into UTF-8 bytes and append
+          const chunkBytes = encoder.encode(cleaned[i]);
+          for (let b of chunkBytes) bytes.push(b);
+          i++;
+        }
+      }
+      try {
+        // TextDecoder will replace malformed sequences with U+FFFD (safe)
+        return new TextDecoder('utf-8', { fatal:false }).decode(new Uint8Array(bytes));
+      } catch (e2){
+        // ultimate fallback: return the cleaned input as-is
+        return cleaned;
+      }
+    }
+  }
+
+  // Hex encode / decode (works with UTF-8 bytes)
+  function hexEncodeUtf8(str){
+    const bytes = new TextEncoder().encode(str);
+    return Array.from(bytes).map(b => b.toString(16).padStart(2,'0')).join(' ');
+  }
+  function hexDecodeToUtf8(str){
+    // accept formats like "68 65 6c" or "68656c"
+    const hexOnly = (str || '').replace(/[^0-9A-Fa-f]/g, '');
+    if (hexOnly.length < 2) return str;
+    // if odd, drop last nibble
+    const even = (hexOnly.length % 2 === 1) ? hexOnly.slice(0, hexOnly.length - 1) : hexOnly;
+    try{
+      const bytes = new Uint8Array(even.length/2);
+      for (let i=0;i<even.length;i+=2) bytes[i/2] = parseInt(even.substr(i,2),16);
+      return new TextDecoder().decode(bytes);
+    }catch(e){ return str; }
+  }
+
+  // ASCII codes encode/decode (decimal)
+  function asciiEncode(str){
+    const bytes = new TextEncoder().encode(str);
+    return Array.from(bytes).map(b => b.toString(10)).join(' ');
+  }
+  function asciiDecode(str){
+    try{
+      const parts = (str||'').trim().split(/\s+/).filter(Boolean);
+      const bytes = new Uint8Array(parts.length);
+      for (let i=0;i<parts.length;i++){
+        const n = parseInt(parts[i],10);
+        if (Number.isNaN(n)) return str;
+        bytes[i] = n & 0xFF;
+      }
+      return new TextDecoder().decode(bytes);
+    }catch(e){ return str; }
+  }
+
+  // Binary encode/decode (per byte)
+  function binaryEncodeUtf8(str){
+    const bytes = new TextEncoder().encode(str);
+    return Array.from(bytes).map(b => b.toString(2).padStart(8,'0')).join(' ');
+  }
+  function binaryDecodeUtf8(str){
+    try{
+      const bits = (str||'').replace(/[^01]/g,'').match(/.{1,8}/g);
+      if (!bits) return str;
+      const bytes = new Uint8Array(bits.length);
+      for (let i=0;i<bits.length;i++) bytes[i] = parseInt(bits[i],2);
+      return new TextDecoder().decode(bytes);
+    }catch(e){ return str; }
+  }
+
+  // ROT13 (symmetric)
+  function rot13(str){
+    return str.replace(/[a-zA-Z]/g, c => {
+      const base = c <= 'Z' ? 65 : 97;
+      return String.fromCharCode(((c.charCodeAt(0) - base + 13) % 26) + base);
+    });
+  }
+
+  // Reverse (Unicode-aware)
+  function reverseString(str){
+    return Array.from(str).reverse().join('');
+  }
+
+  // Base encoders object (scheme -> { encode, decode })
+  const encoders = {
+    "Base64": {
+      encode: base64EncodeUtf8,
+      decode: base64DecodeUtf8
+    },
+    "URL (Normal)": {
+      encode: normalUrlEncode,
+      decode: safePercentDecode
+    },
+    "URL (Strict)": {
+      encode: strictUrlEncode,
+      decode: safePercentDecode
+    },
+    "Hex": {
+      encode: hexEncodeUtf8,
+      decode: hexDecodeToUtf8
+    },
+    "ASCII (dec)": {
+      encode: asciiEncode,
+      decode: asciiDecode
+    },
+    "Binary (bytes)": {
+      encode: binaryEncodeUtf8,
+      decode: binaryDecodeUtf8
+    },
+    "ROT13": {
+      encode: rot13,
+      decode: rot13
+    },
+    "Reverse": {
+      encode: reverseString,
+      decode: reverseString
+    }
+  };
+
+  /**********************
+   * UI & workspace handling
+   **********************/
+  let workspaces = [];
+  let activeIndex = 0;
+  const tabsContainer = document.getElementById('tabsContainer');
+  const workspacesArea = document.getElementById('workspacesArea');
+  const addBtn = document.getElementById('addBtn');
+  const removeBtn = document.getElementById('removeBtn');
+
+  function createNewWorkspace(){
+    return {
+      id: 'ws-' + Date.now() + '-' + Math.floor(Math.random()*1000),
+      title: 'Workspace ' + (workspaces.length + 1),
+      text: '',
+      scheme: Object.keys(encoders)[0],
+      mode: 'encode',
+      output: ''
+    };
+  }
+
+  function addWorkspace(){
+    workspaces.push(createNewWorkspace());
+    activeIndex = workspaces.length - 1;
+    render();
+    focusInputOfActive();
+  }
+
+  function removeActiveWorkspace(){
+    if (workspaces.length <= 1) return; // keep at least one
+    workspaces.splice(activeIndex, 1);
+    if (activeIndex >= workspaces.length) activeIndex = workspaces.length - 1;
+    render();
+    focusInputOfActive();
+  }
+
+  function focusInputOfActive(){
+    // small delay to ensure DOM created
+    setTimeout(() => {
+      const ta = document.querySelector('.workspace-card textarea');
+      if (ta) ta.focus();
+    },50);
+  }
+
+  function setActive(i){
+    if (i < 0 || i >= workspaces.length) return;
+    activeIndex = i;
+    render();
+    focusInputOfActive();
+  }
+
+  function renderTabs(){
+    tabsContainer.innerHTML = '';
+    workspaces.forEach((ws,i) => {
+      const tab = document.createElement('div');
+      tab.className = 'tab' + (i===activeIndex ? ' active' : '');
+      tab.textContent = ws.title;
+      tab.onclick = () => setActive(i);
+      tabsContainer.appendChild(tab);
+    });
+  }
+
+  function updateWorkspaceOutput(wsObj){
+    try{
+      const text = wsObj.text || '';
+      const scheme = wsObj.scheme;
+      const mode = wsObj.mode;
+
+      if (!encoders[scheme]) {
+        wsObj.output = text;
+        return;
+      }
+      const fn = encoders[scheme][mode];
+      if (typeof fn === 'function'){
+        wsObj.output = text ? fn(text) : '';
+      } else {
+        wsObj.output = '';
+      }
+    }catch(e){
+      wsObj.output = wsObj.text;
+    }
+  }
+
+  function renderActiveWorkspace(){
+    workspacesArea.innerHTML = '';
+    const ws = workspaces[activeIndex];
+    if (!ws) return;
+
+    const card = document.createElement('div');
+    card.className = 'workspace-card';
+
+    // build selects and controls
+    const controls = document.createElement('div');
+    controls.className = 'controls';
+
+    // scheme select
+    const schemeSel = document.createElement('select');
+    schemeSel.className = 'select-scheme';
+    for (const k of Object.keys(encoders)){
+      const opt = document.createElement('option');
+      opt.value = k;
+      opt.textContent = k;
+      if (k === ws.scheme) opt.selected = true;
+      schemeSel.appendChild(opt);
+    }
+    controls.appendChild(schemeSel);
+
+    // mode radio
+    const modeWrap = document.createElement('div');
+    modeWrap.className = 'mode-toggle';
+    modeWrap.innerHTML = `
+      <label style="margin-right:10px"><input type="radio" name="mode-${ws.id}" value="encode" ${ws.mode==='encode'?'checked':''}> Encode</label>
+      <label><input type="radio" name="mode-${ws.id}" value="decode" ${ws.mode==='decode'?'checked':''}> Decode</label>
+    `;
+    controls.appendChild(modeWrap);
+
+    // space filler
+    const spacer = document.createElement('div');
+    spacer.style.flex = '1 1 auto';
+    controls.appendChild(spacer);
+
+    // allowed: copy btn for output - helpful
+    const copyBtn = document.createElement('button');
+    copyBtn.className = 'copy-btn';
+    copyBtn.textContent = 'Copy Output';
+    copyBtn.title = 'Copy current output to clipboard';
+    controls.appendChild(copyBtn);
+
+    card.appendChild(controls);
+
+    // textarea + output panels
+    const row = document.createElement('div');
+    row.className = 'row';
+
+    const leftPanel = document.createElement('div');
+    leftPanel.className = 'panel';
+    leftPanel.innerHTML = `<div class="label">Input</div><textarea placeholder="Type or paste text here..."></textarea><div class="small">Scheme: <strong>${ws.scheme}</strong> • Mode: <strong>${ws.mode}</strong></div>`;
+    const textarea = leftPanel.querySelector('textarea');
+
+    const rightPanel = document.createElement('div');
+    rightPanel.className = 'panel';
+    rightPanel.innerHTML = `<div class="label">Output</div><div class="output" contenteditable="false"></div>`;
+    const outputDiv = rightPanel.querySelector('.output');
+
+    row.appendChild(leftPanel);
+    row.appendChild(rightPanel);
+    card.appendChild(row);
+
+    // footer
+    const footer = document.createElement('div');
+    footer.className = 'footer';
+    footer.innerHTML = `<div class="small">Live update — encoding/decoding as you type</div><div class="small">Selected: <strong>${ws.scheme}</strong></div>`;
+    card.appendChild(footer);
+
+    // attach card
+    workspacesArea.appendChild(card);
+
+    // initialize values
+    textarea.value = ws.text;
+    updateWorkspaceOutput(ws);
+    outputDiv.textContent = ws.output || '';
+
+    // event handlers
+    textarea.addEventListener('input', () => {
+      ws.text = textarea.value;
+      updateWorkspaceOutput(ws);
+      outputDiv.textContent = ws.output;
+    });
+
+    schemeSel.addEventListener('change', (e) => {
+      ws.scheme = e.target.value;
+      // update footer & small label
+      footer.querySelector('strong').textContent = ws.scheme;
+      updateWorkspaceOutput(ws);
+      outputDiv.textContent = ws.output;
+    });
+
+    modeWrap.querySelectorAll('input[type=radio]').forEach(r => {
+      r.addEventListener('change', (e) => {
+        ws.mode = e.target.value;
+        updateWorkspaceOutput(ws);
+        outputDiv.textContent = ws.output;
+      });
+    });
+
+    copyBtn.addEventListener('click', async () => {
+      try{
+        await navigator.clipboard.writeText(ws.output || '');
+        copyBtn.textContent = 'Copied ✓';
+        setTimeout(()=> copyBtn.textContent = 'Copy Output', 1000);
+      }catch(e){
+        // fallback: select and execCopy
+        const range = document.createRange();
+        range.selectNodeContents(outputDiv);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        try{ document.execCommand('copy'); copyBtn.textContent = 'Copied ✓'; }catch(e){}
+        sel.removeAllRanges();
+        setTimeout(()=> copyBtn.textContent = 'Copy Output', 1000);
+      }
+    });
+  }
+
+  function render(){
+    // ensure at least one workspace exists
+    if (workspaces.length === 0) workspaces.push(createNewWorkspace());
+    // renumber titles so they look nice
+    workspaces.forEach((w,i) => w.title = 'Workspace ' + (i+1));
+    // render tabs
+    renderTabs();
+    // render active
+    renderActiveWorkspace();
+    // update remove button disabled state
+    removeBtn.disabled = workspaces.length <= 1;
+  }
+
+  // initial setup
+  addBtn.addEventListener('click', addWorkspace);
+  removeBtn.addEventListener('click', removeActiveWorkspace);
+
+  // start with one workspace
+  workspaces = [ createNewWorkspace() ];
+  render();
+  focusInputOfActive();
+
+  </script>
+</body>
+</html>
